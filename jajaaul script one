@@ -1,0 +1,153 @@
+-- AI Script Maker: Universal Fly & Speed Hack Toggle  
+-- Fly (Button1: 'F') | Speed (Button2: 'G')  
+-- GUI will appear in the top-right corner.
+
+local UserInputService = game:GetService("UserInputService")  
+local Players = game:GetService("Players")  
+local RunService = game:GetService("RunService")
+
+local player = Players.LocalPlayer  
+local character = player.Character or player.CharacterAdded:Wait()  
+local humanoid = character:WaitForChild("Humanoid")  
+local rootPart = character:WaitForChild("HumanoidRootPart")
+
+-- GUI Creation  
+local ScreenGui = Instance.new("ScreenGui")  
+local FlyButton = Instance.new("TextButton")  
+local SpeedButton = Instance.new("TextButton")
+
+ScreenGui.Parent = game.CoreGui or player:WaitForChild("PlayerGui")
+
+FlyButton.Name = "FlyButton"  
+FlyButton.Parent = ScreenGui  
+FlyButton.BackgroundColor3 = Color3.fromRGB(30, 30, 30)  
+FlyButton.BorderSizePixel = 2  
+FlyButton.BorderColor3 = Color3.fromRGB(60, 60, 60)  
+FlyButton.Position = UDim2.new(1, -120, 0, 20)  
+FlyButton.Size = UDim2.new(0, 100, 0, 40)  
+FlyButton.Font = Enum.Font.SourceSansBold  
+FlyButton.Text = "Fly: OFF"  
+FlyButton.TextColor3 = Color3.fromRGB(255, 80, 80)  
+FlyButton.TextSize = 14
+
+SpeedButton.Name = "SpeedButton"  
+SpeedButton.Parent = ScreenGui  
+SpeedButton.BackgroundColor3 = Color3.fromRGB(30, 30, 30)  
+SpeedButton.BorderSizePixel = 2  
+SpeedButton.BorderColor3 = Color3.fromRGB(60, 60, 60)  
+SpeedButton.Position = UDim2.new(1, -120, 0, 70)  
+SpeedButton.Size = UDim2.new(0, 100, 0, 40)  
+SpeedButton.Font = Enum.Font.SourceSansBold  
+SpeedButton.Text = "Speed: OFF"  
+SpeedButton.TextColor3 = Color3.fromRGB(255, 80, 80)  
+SpeedButton.TextSize = 14
+
+-- Toggle Variables  
+local flying = false  
+local speedHack = false  
+local flyVelocity = nil  
+local originalWalkSpeed = humanoid.WalkSpeed  
+local flySpeed = 50  
+local speedMultiplier = 3
+
+-- Fly Function  
+local function toggleFly()  
+    flying = not flying  
+    FlyButton.Text = "Fly: " .. (flying and "ON" or "OFF")  
+    FlyButton.TextColor3 = flying and Color3.fromRGB(80, 255, 80) or Color3.fromRGB(255, 80, 80)
+
+    if flying then  
+        humanoid.PlatformStand = true  
+        flyVelocity = Instance.new("BodyVelocity")  
+        flyVelocity.MaxForce = Vector3.new(9e9, 9e9, 9e9)  
+        flyVelocity.Velocity = Vector3.new(0, 0, 0)  
+        flyVelocity.Parent = rootPart  
+    else  
+        humanoid.PlatformStand = false  
+        if flyVelocity then  
+            flyVelocity:Destroy()  
+            flyVelocity = nil  
+        end  
+    end  
+end
+
+-- Speed Hack Function  
+local function toggleSpeed()  
+    speedHack = not speedHack  
+    SpeedButton.Text = "Speed: " .. (speedHack and "ON" or "OFF")  
+    SpeedButton.TextColor3 = speedHack and Color3.fromRGB(80, 255, 80) or Color3.fromRGB(255, 80, 80)  
+    humanoid.WalkSpeed = speedHack and (originalWalkSpeed * speedMultiplier) or originalWalkSpeed  
+    humanoid.JumpPower = speedHack and (humanoid.JumpPower * 1.5) or (humanoid.JumpPower / 1.5)  
+end
+
+-- Input Connection for Button 1 (F)  
+UserInputService.InputBegan:Connect(function(input, gameProcessed)  
+    if input.KeyCode == Enum.KeyCode.F and not gameProcessed then  
+        toggleFly()  
+    end  
+end)
+
+-- Input Connection for Button 2 (G)  
+UserInputService.InputBegan:Connect(function(input, gameProcessed)  
+    if input.KeyCode == Enum.KeyCode.G and not gameProcessed then  
+        toggleSpeed()  
+    end  
+end)
+
+-- GUI Click Events (Optional - you can also click the GUI buttons)  
+FlyButton.MouseButton1Click:Connect(toggleFly)  
+SpeedButton.MouseButton1Click:Connect(toggleSpeed)
+
+-- Flight Control Loop  
+local flyConnection = nil  
+flyConnection = RunService.Heartbeat:Connect(function()  
+    if flying and flyVelocity and rootPart then  
+        local direction = Vector3.new()
+
+        if UserInputService:IsKeyDown(Enum.KeyCode.W) then direction = direction + rootPart.CFrame.LookVector end  
+        if UserInputService:IsKeyDown(Enum.KeyCode.S) then direction = direction - rootPart.CFrame.LookVector end  
+        if UserInputService:IsKeyDown(Enum.KeyCode.D) then direction = direction + rootPart.CFrame.RightVector end  
+        if UserInputService:IsKeyDown(Enum.KeyCode.A) then direction = direction - rootPart.CFrame.RightVector end
+
+        if UserInputService:IsKeyDown(Enum.KeyCode.Space) then direction = direction + Vector3.new(0, 1, 0) end  
+        if UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) or UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) then  
+            direction = direction + Vector3.new(0, -1, 0)  
+        end
+
+        if direction.Magnitude > 0 then  
+            direction = direction.Unit  
+        end
+
+        flyVelocity.Velocity = direction * flySpeed  
+    end  
+end)
+
+-- Cleanup on script end / character change  
+character.Changed:Connect(function()  
+    if not flying then  
+        if flyVelocity then  
+            flyVelocity:Destroy()  
+            flyVelocity = nil  
+        end  
+        humanoid.PlatformStand = false  
+    end  
+    if not speedHack then  
+        humanoid.WalkSpeed = originalWalkSpeed  
+    end  
+end)
+
+player.CharacterAdded:Connect(function(newChar)  
+    character = newChar  
+    humanoid = character:WaitForChild("Humanoid")  
+    rootPart = character:WaitForChild("HumanoidRootPart")  
+    originalWalkSpeed = humanoid.WalkSpeed  
+end)
+
+-- Instructions Output  
+print("[[ Universal Fly & Speed Hack Loaded ]]")  
+print("Press F (Button 1) to Toggle FLY")  
+print("Press G (Button 2) to Toggle SPEED HACK")  
+print("Controls: W/A/S/D to move, Space to go up, LeftCtrl/LeftShift to go down")  
+print("GUI visible on screen for status.")
+
+loadstring(game:HttpGet("https://raw.githubusercontent.com/jajaul_01/YourRepository/main/Jazaulcml.lua"))()  
